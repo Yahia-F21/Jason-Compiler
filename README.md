@@ -1,213 +1,70 @@
 # JASON Compiler
 
-A Windows Forms-based compiler for the JASON programming language, a lightweight imperative language designed for educational purposes. This project implements a complete compiler pipeline including lexical analysis (scanning), syntax analysis (parsing), and error reporting.
+A WinForms front end for a compiler of **JASON**, a small teaching language (a variant of the classic TINY language). You paste source code into a text box, press a button, and the app scans it into tokens, prints the token table, parses the token stream and draws the parse tree. Scanning errors stop the parse.
 
-## Project Overview
+Written in C# for .NET Framework 4.8, Windows Forms.
 
-The JASON Compiler is a desktop application built in C# using Windows Forms (.NET Framework 4.8) that demonstrates core compiler concepts including:
+## Was this built here?
 
-- **Lexical Analysis (Scanner)** - Tokenizes source code
-- **Syntax Analysis (Parser)** - Builds an abstract syntax tree (AST)
-- **Error Detection & Reporting** - Identifies and reports syntax and semantic errors
-- **Visual Output** - Displays tokens, parse tree, and compilation results
+No. This README was written from the source, in a Linux sandbox with no .NET Framework, no Mono and no Windows. Nothing in this repo was compiled or run while writing it, so there are no screenshots or sample output below. What follows is what the code does, read from the code.
 
-## Features
-
-- ✅ **Token Stream Visualization** - View all recognized tokens with their types in a data grid
-- ✅ **Parse Tree Display** - Visual tree representation of the program structure
-- ✅ **Error Reporting** - Comprehensive error messages for syntax violations
-- ✅ **Real-time Compilation** - Immediate feedback on source code
-- ✅ **User-Friendly GUI** - Clean Windows Forms interface for code input and output
-
-## JASON Language Syntax
-
-### Basic Structure
+## Pipeline
 
 ```
-program <name> ;
-declare
-  <declarations>
-begin
-  <statements>
-end.
+Form1.textBox1 (source text)
+      |
+      v
+Tiny_compiler.Start_Compiling(Code)      Tiny_compiler.cs
+      |  lowercases the whole program, then
+      v
+scanner.scan()                            Scanner.cs
+      |  fills Tiny_compiler.TokenStream and Tiny_compiler.Error_List
+      v
+Parser.StartParsing(TokenStream)          Parser.cs
+      |  builds a Node tree, calls match() for each expected token
+      v
+Parser.PrintParseTree(root) -> TreeNode   shown in Form1.treeView1
 ```
 
-### Data Types
+`Form1.button1_Click` clears the output, runs the scanner, prints the token table, and only if `Tiny_compiler.Error_List` is empty does it parse and fill the tree view. `Form2` holds a second data grid view (a design leftover; the visible work happens on `Form1`).
 
-- `integer` - Integer variable declaration
-- `real` - Floating-point variable declaration
-- `string` - String variable declaration
+## Structure
 
-### Keywords & Statements
+| File | Lines | Role |
+| --- | --- | --- |
+| `Scanner.cs` | 471 | Token types (`Token_class` enum), reserved-word and operator tables, the `scanner` class and `scan()` |
+| `Parser.cs` | 1080 | `Node` tree class, recursive-descent `Parser` with `StartParsing`, `match`, and `PrintParseTree` (Node → `TreeNode`) |
+| `Tiny_compiler.cs` | 24 | Static entry point: holds `TokenStream` and `Error_List`, runs the scanner |
+| `Errors.cs` | 13 | Static `Error_List` holder |
+| `Form1.cs` | 76 | The main window: source box, compile button, token grid, parse tree view |
+| `Form2.cs` | 25 | Secondary window with a data grid |
+| `Program.cs` | 22 | `Application.Run(new Form1())` |
+| `Tiny PL _ Language description_ (1).docx` | — | The language description the compiler was written against |
 
-| Keyword | Purpose |
-|---------|---------|
-| `set` | Variable assignment |
-| `read` | Read input |
-| `write` | Output a value |
-| `endl` | Output newline |
-| `if...then...endif` | Conditional statement |
-| `repeat...until` | Loop statement |
-| `return` | Function return |
-| `main` | Main function entry point |
+## The language it scans
 
-### Operators
+The scanner's reserved-word table (`Scanner.cs`, lines 92-106) accepts exactly these keywords:
 
-- **Arithmetic**: `+`, `-`, `*`, `/`, `%`
-- **Comparison**: `<`, `>`, `<=`, `>=`, `==`, `!=`
-- **Logical**: `&&`, `||`, `!`
+`int`, `float`, `string`, `read`, `write`, `repeat`, `until`, `if`, `elseif`, `else`, `then`, `return`, `endl`, `main`, `end`
 
-## Example Program
+Plus identifiers, numbers and string literals, the arithmetic operators `+ - * /`, the relational operators `< > == !=` and the boolean operators `and` / `or`, and `;` as a delimiter. `Form1` lowercases the source before scanning, so the language is case-insensitive as used.
 
-```
-program xyz ;
-declare
-integer x,y;
-real z;
-begin
-set x=10;
-set y=5;
-write y;
-write endl;
-set x = y;
-if x<y then
-set x=10;
-endif;
-write x;
-set x=x-1;
-write endl;
-write x;
-end.
+The full grammar lives in `Tiny PL _ Language description_ (1).docx`; `Parser.cs` implements it statement by statement.
+
+## Build and run
+
+Requires Windows and **Visual Studio 2019/2022 with the ".NET desktop development" workload** (.NET Framework 4.8 targeting pack).
+
+```powershell
+# from the repo root
+msbuild JASON_Compiler.sln /p:Configuration=Release
+# or open JASON_Compiler.sln in Visual Studio and press F5
 ```
 
-## Project Structure
+The built executable lands in `JASON_Compiler\bin\Release\JASON_Compiler.exe`. `dotnet build` will not work: this is an old-style .NET Framework project (`ToolsVersion`, `packages`-free but WinForms designer files), not an SDK-style project.
 
-### Core Components
+## Known rough edges
 
-| File | Purpose |
-|------|---------|
-| **Form1.cs** | Main UI window - input area, token display, parse tree view |
-| **Form2.cs** | Secondary form (details TBD) |
-| **Tiny_compiler.cs** | Main compiler orchestrator - coordinates scanner and parser |
-| **Scanner.cs** | Lexical analyzer - tokenizes source code |
-| **Parser.cs** | Syntax analyzer - builds parse tree from tokens |
-| **Errors.cs** | Error handling and reporting |
-| **Program.cs** | Application entry point |
-
-### Configuration & Resources
-
-| File | Purpose |
-|------|---------|
-| **App.config** | Application configuration |
-| **AssemblyInfo.cs** | Assembly metadata |
-| **Resources.resx** | Application resources |
-
-## Compilation Process
-
-1. **Input**: User enters JASON source code in the GUI text area
-2. **Scanning**: `Scanner` tokenizes the input, creating a token stream
-3. **Error Check**: If scanning errors exist, compilation stops
-4. **Parsing**: `Parser` processes tokens to build a parse tree
-5. **Output**: 
-   - Token list displayed in data grid
-   - Parse tree shown in tree view
-   - Errors listed in error panel
-
-## Building & Running
-
-### Prerequisites
-
-- Visual Studio 2022 or later (Community Edition works)
-- .NET Framework 4.8 or later
-- C# compiler
-
-### Build Instructions
-
-1. Open `JASON_Compiler.sln` in Visual Studio
-2. Build the solution:
-   - **Visual Studio**: Build → Build Solution (Ctrl+Shift+B)
-   - **Command Line**: 
-	 ```powershell
-	 msbuild JASON_Compiler.sln
-	 ```
-
-### Running the Application
-
-1. Press F5 in Visual Studio, or
-2. Navigate to the build output directory and run `JASON_Compiler.exe`
-
-## Usage
-
-1. **Enter Code**: Paste or type JASON code in the input text box
-2. **Compile**: Click the "Compile" button
-3. **View Results**:
-   - **Tokens Tab**: See all recognized tokens and their classifications
-   - **Parse Tree Tab**: Visual representation of program structure
-   - **Errors Tab**: Any compilation errors encountered
-
-## Error Handling
-
-The compiler detects and reports:
-
-- **Lexical Errors**: Invalid characters, unrecognized symbols
-- **Syntax Errors**: Missing keywords, incorrect structure
-- **Type Errors**: Invalid type declarations
-- **Semantic Errors**: Undefined variables, duplicate declarations
-
-Each error includes line and column information for easy debugging.
-
-## Architecture
-
-### Token System
-
-The `Token_class` enum defines all recognized token types:
-- Reserved keywords (int, float, read, write, if, repeat, etc.)
-- Identifiers and numeric constants
-- Operators and delimiters
-
-### Node-Based Parse Tree
-
-The `Node` class represents AST nodes with:
-- `Name`: Node label (statement type, expression, etc.)
-- `Children`: List of child nodes
-
-### Parser Strategy
-
-The parser uses recursive descent parsing to:
-1. Match tokens against grammar rules
-2. Build hierarchical tree structure
-3. Track parsing errors
-
-## Limitations & Future Enhancements
-
-- **Current**: Educational compiler for syntax validation only
-- **Future Enhancements**:
-  - Code generation (intermediate code or machine code)
-  - Symbol table for semantic analysis
-  - Semantic checks (type checking, scope analysis)
-  - Runtime interpretation of compiled code
-  - Support for functions and procedures
-
-## Testing
-
-Test cases are provided in `JasonTestCase.txt` and can be copied into the compiler GUI for testing.
-
-## Requirements
-
-- **Framework**: .NET Framework 4.8
-- **Language**: C# 7.0+
-- **IDE**: Visual Studio 2019 or later (optional, for development)
-- **Runtime**: .NET Framework 4.8 Runtime
-
-## License
-
-This project is provided as-is for educational purposes.
-
-## Author Notes
-
-This is Milestone 2 of a compiler project demonstrating core compiler concepts through a practical implementation of the JASON language compiler.
-
----
-
-**Last Updated**: 2024  
-**Status**: Active Development
+- `Form1` mixes `Complier_Project` (scanner/parser) and `JASON_Compiler` (UI) namespaces; the scanner and parser live in `Complier_Project`.
+- `Errors.cs` and `Tiny_compiler.Error_List` are two separate static lists; the parser reports into the one in `Tiny_compiler`.
+- The `.docx` language description is committed alongside the code, so the grammar reference ships with the repo.
